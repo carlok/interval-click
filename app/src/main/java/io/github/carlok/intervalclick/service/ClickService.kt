@@ -147,7 +147,6 @@ class ClickService : Service() {
 
         audioThread = thread(start = true, name = "click-audio") {
             audioTrack.play()
-            val intervalFrames = stream.intervalFrames.toDouble()
             val block = ShortArray(BLOCK_FRAMES)
             try {
                 while (running) {
@@ -159,12 +158,8 @@ class ClickService : Service() {
                     val written = stream.framesWritten
                     Playback.reportProgress(
                         secondsPlayed = Timing.secondsForFrames(written),
-                        secondsToNextClick = (stream.framesUntilNextClick()) / Timing.SAMPLE_RATE,
+                        secondsToNextClick = Timing.secondsForFrames(stream.framesUntilNextClick()),
                     )
-                    if (written % intervalFrames.toLong() == 0L) {
-                        // Cheap no-op on purpose: intervalFrames is only read here to keep the
-                        // frame-based contract visible at the call site.
-                    }
                 }
             } finally {
                 // Ran to the end of its frame budget (auto-stop) or told to stop.

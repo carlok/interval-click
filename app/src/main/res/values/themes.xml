@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Compose draws everything; this theme only sets the window background so the launch does
-         not flash white before the first frame. DayNight is chosen from the system setting. -->
-    <style name="Theme.IntervalClick" parent="android:Theme.DeviceDefault.DayNight.NoActionBar">
+    <!-- Compose draws everything; this theme only sets the window background so the launch does not
+         flash before the first frame. Theme.DeviceDefault.DayNight has no NoActionBar variant at
+         API 26, so the Material parent is used here with a values-night override. -->
+    <style name="Theme.IntervalClick" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">?android:attr/colorBackground</item>
     </style>
 </resources>
