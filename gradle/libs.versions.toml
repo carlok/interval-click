@@ -1,8 +1,11 @@
 # Versions here were read from the live repositories (dl.google.com maven-metadata.xml,
 # repo1.maven.org, services.gradle.org) rather than guessed. Constraints that bind them:
 #   * AGP 9.5 supports up to API level 37, and needs JDK 17.
-#   * Kotlin Gradle plugin 2.5.0 requires Gradle >= 8.14; CI provisions Gradle 9.9.3.
-#   * The Compose compiler ships with Kotlin, so plugin `kotlin-compose` uses the Kotlin version.
+#   * AGP 9 has built-in Kotlin: the `org.jetbrains.kotlin.android` plugin must NOT be applied, and
+#     AGP 9.0-9.5 bring KGP 2.2.10 in at runtime. Declaring another Kotlin Gradle plugin at a higher
+#     version — here `org.jetbrains.kotlin.plugin.compose` 2.5.0 — aligns KGP to that version, which
+#     is why no separate KGP entry exists in this file.
+#   * Kotlin 2.5.0 requires Gradle >= 8.14; CI provisions Gradle 9.9.3.
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
@@ -27,5 +30,4 @@ junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

@@ -1,10 +1,11 @@
 import java.time.LocalDate
 import java.time.ZoneOffset
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    // No `org.jetbrains.kotlin.android` here on purpose: AGP 9 has built-in Kotlin support and
+    // applying that plugin is an error. The Compose compiler plugin is still required, and its
+    // version is what aligns the Kotlin Gradle plugin that AGP injects.
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -87,11 +88,8 @@ android {
     }
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
-    }
-}
+// Kotlin's jvmTarget follows compileOptions.targetCompatibility under built-in Kotlin, so it is
+// set once, above, rather than twice.
 
 dependencies {
     implementation(libs.androidx.core.ktx)
