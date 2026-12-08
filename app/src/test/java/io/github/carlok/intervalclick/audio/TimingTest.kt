@@ -30,17 +30,19 @@ class TimingTest {
 
     @Test
     fun `no auto stop means no frame limit`() {
-        assertNull(Timing.autoStopFrames(60.0, null))
-        assertNull(Timing.autoStopFrames(60.0, 0))
-        assertNull(Timing.autoStopFrames(60.0, -5))
+        assertNull(Timing.autoStopFrames(null))
+        assertNull(Timing.autoStopFrames(0))
+        assertNull(Timing.autoStopFrames(-5))
+        assertNull(Timing.runDurationSeconds(null))
     }
 
     @Test
-    fun `auto stop is the run duration in frames not the click count`() {
-        // Ten minutes at a sixty second interval: 600 s of audio, not 10 clicks of audio.
-        assertEquals(26_460_000L, Timing.autoStopFrames(60.0, 10))
-        assertEquals(26_460_000L, Timing.autoStopFrames(10.0, 60))
-        assertEquals(600.0, Timing.runDurationSeconds(60.0, 10)!!, 1e-9)
+    fun `auto stop is real minutes in frames whatever the interval is`() {
+        // Ten minutes is 600 s of audio: 26,460,000 frames at 44.1 kHz.
+        assertEquals(26_460_000L, Timing.autoStopFrames(10))
+        // One hour is 3600 s: 158,760,000 frames.
+        assertEquals(158_760_000L, Timing.autoStopFrames(60))
+        assertEquals(600.0, Timing.runDurationSeconds(10)!!, 1e-9)
     }
 
     @Test

@@ -25,18 +25,18 @@ object Timing {
 
     fun secondsForFrames(frames: Long): Double = frames.toDouble() / SAMPLE_RATE
 
-    /** Length of one playback run in frames, or null when the run is not bounded. */
-    fun autoStopFrames(intervalSeconds: Double, autoStopMinutes: Int?): Long? {
+    /**
+     * Length of one playback run in frames, or null when the run is not bounded. The run lasts
+     * [autoStopMinutes] of real time whatever the click interval is.
+     */
+    fun autoStopFrames(autoStopMinutes: Int?): Long? {
         if (autoStopMinutes == null || autoStopMinutes <= 0) return null
-        return framesForSeconds(intervalSeconds * 60.0 * autoStopMinutes)
+        return framesForSeconds(autoStopMinutes * 60.0)
     }
 
-    /**
-     * Wall-clock duration of a bounded run. This is the interval multiplied by the number of
-     * minutes, which is what the user asked for, not the number of clicks times the interval.
-     */
-    fun runDurationSeconds(intervalSeconds: Double, autoStopMinutes: Int?): Double? {
+    /** Wall-clock duration of a bounded run: exactly the minutes the user asked for. */
+    fun runDurationSeconds(autoStopMinutes: Int?): Double? {
         if (autoStopMinutes == null || autoStopMinutes <= 0) return null
-        return intervalSeconds * 60.0 * autoStopMinutes
+        return autoStopMinutes * 60.0
     }
 }

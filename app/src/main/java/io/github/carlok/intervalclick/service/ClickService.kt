@@ -135,7 +135,6 @@ class ClickService : Service() {
                 volume = settings.volume,
             ),
             autoStopFrames = Timing.autoStopFrames(
-                settings.intervalSeconds.toDouble(),
                 settings.autoStopMinutes.takeIf { it > 0 },
             ),
         )

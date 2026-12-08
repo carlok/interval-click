@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class ClickStreamTest {
 
@@ -20,6 +21,10 @@ class ClickStreamTest {
         autoStopFrames = autoStopFrames,
     )
 
+    /** Loudest sample in [length] frames from [start]. A sine starts at zero, so one frame is not enough. */
+    private fun ClickStream.peakFrom(start: Long, length: Int): Int =
+        (0 until length).maxOf { abs(sampleAt(start + it).toInt()) }
+
     @Test
     fun `interval frames come from the interval in seconds`() {
         assertEquals(44_100L, stream(1.0).intervalFrames)
@@ -31,7 +36,7 @@ class ClickStreamTest {
     fun `first frame is the click and the click lasts its own length`() {
         val s = stream(intervalSeconds = 1.0)
         val clickLength = ClickSynthesizer().lengthFrames
-        assertTrue("click must start non-silent", s.sampleAt(0) != 0.toShort())
+        assertTrue("click region must be audible", s.peakFrom(0, clickLength) > 1_000)
         // The device is silent immediately after the click, for the rest of the period.
         assertEquals(0.toShort(), s.sampleAt(clickLength.toLong()))
         assertEquals(0.toShort(), s.sampleAt(clickLength + 1L))
@@ -43,7 +48,7 @@ class ClickStreamTest {
         val s = stream(intervalSeconds = 1.0)
         val clickLength = ClickSynthesizer().lengthFrames
         assertEquals(s.sampleAt(0), s.sampleAt(44_100L))
-        assertTrue(s.sampleAt(44_100L) != 0.toShort())
+        assertTrue("second click must be audible", s.peakFrom(44_100L, clickLength) > 1_000)
         assertEquals(0.toShort(), s.sampleAt(44_100L + clickLength))
     }
 

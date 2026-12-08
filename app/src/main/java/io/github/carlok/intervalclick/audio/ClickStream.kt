@@ -72,9 +72,10 @@ class ClickStream(
         return block
     }
 
-    /** Frames until the next click onset, for a countdown that matches the audio exactly. */
-    fun framesUntilNextClick(): Long {
-        val offset = framesWritten % intervalFrames
-        return if (offset == 0L && framesWritten == 0L) 0L else intervalFrames - offset
-    }
+    /**
+     * Frames until the next click onset, for a countdown that matches the audio exactly. It is 0
+     * when the next frame to be written is itself an onset, including before the first block.
+     */
+    fun framesUntilNextClick(): Long =
+        (intervalFrames - framesWritten % intervalFrames) % intervalFrames
 }
