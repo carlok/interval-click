@@ -28,7 +28,14 @@ val buildDateUtc: String = LocalDate.now(ZoneOffset.UTC).toString()
 
 android {
     namespace = "io.github.carlok.intervalclick"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.12.00) requires compiling against API 37.1, and AGP 9.5 supports up to
+    // 37.x. targetSdk stays at the stable 37: compiling against a newer API is independent of the
+    // runtime behaviour level the app opts into.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.carlok.intervalclick"
