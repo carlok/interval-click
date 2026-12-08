@@ -16,12 +16,18 @@ class ClickSynthesizerTest {
 
     @Test
     fun `peak equals the volume setting`() {
+        // JUnit 4 has no assertEquals(Int, Int, delta); the one-unit tolerance is expressed in the
+        // Double overload because rounding a scaled sample can land one step either side.
         val half = ClickSynthesizer(volume = 0.5f).render()
-        val expected = (0.5f * Short.MAX_VALUE).toInt()
-        assertEquals(expected, half.maxOf { abs(it.toInt()) }, 1)
+        val expectedHalf = (0.5f * Short.MAX_VALUE).toDouble()
+        assertEquals(expectedHalf, half.maxOf { abs(it.toInt()) }.toDouble(), 1.0)
 
         val full = ClickSynthesizer(volume = 1.0f).render()
-        assertEquals(Short.MAX_VALUE.toInt(), full.maxOf { abs(it.toInt()) }, 1)
+        assertEquals(
+            Short.MAX_VALUE.toDouble(),
+            full.maxOf { abs(it.toInt()) }.toDouble(),
+            1.0,
+        )
     }
 
     @Test
