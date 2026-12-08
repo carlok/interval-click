@@ -12,7 +12,6 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
-import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -116,14 +115,12 @@ class ClickService : Service() {
         val settings = requested.sanitized()
         if (running) stopAudio()
 
-        startForeground(
+        // ServiceCompat applies the service type on API 29+ and ignores it below, so minSdk 26 is fine.
+        ServiceCompat.startForeground(
+            this,
             NOTIFICATION_ID,
             buildNotification(settings),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            } else {
-                0
-            },
+            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
         )
         acquireWakeLock()
 
