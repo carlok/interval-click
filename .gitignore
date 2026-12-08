@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Keystores and signing material never belong in the repository
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# Build outputs and reports
+*.apk
+*.aab
+*.ap_
+*.dex
+lint-results*.xml
+lint-results*.html
+
+# OS noise
+.DS_Store
+Thumbs.db

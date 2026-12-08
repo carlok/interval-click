@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Interval Click</string>
+    <string name="notification_channel_name">Click playback</string>
+    <string name="notification_channel_description">Shows the click is running and offers Stop.</string>
+</resources>
