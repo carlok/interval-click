@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icons must be white on transparent. A tick mark reads at 24dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7,3h3v14h-3z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14,13h3v4h-3z" />
+</vector>

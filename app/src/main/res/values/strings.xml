@@ -3,4 +3,6 @@
     <string name="app_name">Interval Click</string>
     <string name="notification_channel_name">Click playback</string>
     <string name="notification_channel_description">Shows the click is running and offers Stop.</string>
+    <string name="notification_text">Clicking every %1$s</string>
+    <string name="notification_stop">Stop</string>
 </resources>
