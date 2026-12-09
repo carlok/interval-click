@@ -1,0 +1,67 @@
+name: Release
+
+# Push a tag such as v0.1.0-debug.1 to build the APK and publish it as a GitHub Release.
+# Until the signing secrets exist this publishes the debug-signed APK as a pre-release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_VERSION: "9.9.3"
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # create the release and upload the APK
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Unit tests
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Assemble debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Verify the APK requests no INTERNET permission
+        run: python3 scripts/check_permissions.py
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          apk="interval-click-${TAG}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          cat "$apk.sha256"
+          cat > notes.md <<NOTES
+          Debug-signed build of Interval Click, for testing. It installs next to a future signed release (different application id, \`.debug\`), but a new debug build signed by a different key must be uninstalled before updating.
+
+          Install: download the APK on the phone, allow "install unknown apps" for your browser or file manager, open it.
+          Checksum: \`$apk.sha256\`.
+
+          No INTERNET permission (checked in CI). No ads, no tracking.
+          NOTES
+          gh release create "$TAG" "$apk" "$apk.sha256" \
+            --repo "$GITHUB_REPOSITORY" --title "$TAG (debug build)" \
+            --notes-file notes.md --prerelease
