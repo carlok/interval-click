@@ -92,6 +92,13 @@ fun SettingsScreen(
             onChecked = { onSettingsChange(settings.copy(doubleClick = it)) },
         )
 
+        ToggleRow(
+            label = "Flash screen on click",
+            explanation = "Blink the screen at each click while the app is open.",
+            checked = settings.flashOnClick,
+            onChecked = { onSettingsChange(settings.copy(flashOnClick = it)) },
+        )
+
         NumberField(
             label = "Auto-stop after minutes (0 = no limit)",
             value = settings.autoStopMinutes,
@@ -107,7 +114,7 @@ fun SettingsScreen(
         Text(
             text = "Defaults: every ${formatInterval(Settings.DEFAULT_INTERVAL_SECONDS)}, " +
                 "${Settings.DEFAULT_PITCH_HZ.toInt()} Hz, " +
-                "${(Settings.DEFAULT_VOLUME * 100).toInt()} %, no double click, no auto-stop.",
+                "${(Settings.DEFAULT_VOLUME * 100).toInt()} %, no double click, screen flash on, no auto-stop.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

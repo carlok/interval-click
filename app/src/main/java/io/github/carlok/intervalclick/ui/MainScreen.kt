@@ -1,6 +1,10 @@
 package io.github.carlok.intervalclick.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,13 +15,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -36,6 +50,27 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
 
+    // Screen blink, like the web version: a white flash that fades in 350 ms at every click and
+    // once at Start (the first click plays at frame 0). A click is seen as the countdown jumping
+    // back up, because the countdown is derived from the audio frames. It leads the speaker by
+    // the audio buffer, a fraction of a second.
+    val flash = remember { Animatable(0f) }
+    var clickTick by remember { mutableIntStateOf(0) }
+    var previousCountdown by remember { mutableDoubleStateOf(Double.NaN) }
+    LaunchedEffect(secondsToNextClick, running) {
+        val before = previousCountdown
+        previousCountdown = if (running) secondsToNextClick else Double.NaN
+        if (running && (before.isNaN() || secondsToNextClick > before + 0.5)) clickTick++
+    }
+    val flashEnabled by rememberUpdatedState(settings.flashOnClick)
+    LaunchedEffect(clickTick) {
+        if (clickTick > 0 && flashEnabled) {
+            flash.snapTo(0.85f)
+            flash.animateTo(0f, tween(durationMillis = 350))
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -69,7 +104,7 @@ fun MainScreen(
         Text(
             text = when {
                 running -> "next click · ${formatInterval(settings.intervalSeconds)} interval · " +
-                    "played ${formatCountdown(secondsPlayed)}"
+                    "played ${formatElapsed(secondsPlayed)}"
                 else -> "every ${formatInterval(settings.intervalSeconds)} · stopped"
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -82,6 +117,14 @@ fun MainScreen(
                 if (running) ClickService.stop(context) else ClickService.start(context, settings)
             },
             modifier = Modifier.fillMaxWidth().height(64.dp),
+            colors = if (running) {
+                ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                )
+            } else {
+                ButtonDefaults.buttonColors()
+            },
         ) {
             Text(if (running) "Stop" else "Start", style = MaterialTheme.typography.titleMedium)
         }
@@ -122,6 +165,13 @@ fun MainScreen(
             onChecked = { onSettingsChange(settings.copy(doubleClick = it)) },
         )
 
+        ToggleRow(
+            label = "Flash screen on click",
+            explanation = "Blink the screen at each click while the app is open.",
+            checked = settings.flashOnClick,
+            onChecked = { onSettingsChange(settings.copy(flashOnClick = it)) },
+        )
+
         NumberField(
             label = "Auto-stop after minutes (0 = no limit)",
             value = settings.autoStopMinutes,
@@ -130,5 +180,14 @@ fun MainScreen(
         )
 
         Spacer(Modifier.height(24.dp))
+    }
+    // Drawn above everything, never touchable: the alpha is read in the layer, so a flash does
+    // not recompose the screen.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = flash.value }
+            .background(Color.White),
+    )
     }
 }

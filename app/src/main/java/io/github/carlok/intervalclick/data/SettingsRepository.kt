@@ -26,6 +26,7 @@ class SettingsRepository(private val context: Context) {
             pitchHz = preferences[PITCH] ?: Settings.DEFAULT_PITCH_HZ,
             volume = preferences[VOLUME] ?: Settings.DEFAULT_VOLUME,
             doubleClick = preferences[DOUBLE_CLICK] ?: Settings.DEFAULT_DOUBLE_CLICK,
+            flashOnClick = preferences[FLASH_ON_CLICK] ?: Settings.DEFAULT_FLASH_ON_CLICK,
             autoStopMinutes = preferences[AUTO_STOP] ?: Settings.DEFAULT_AUTO_STOP_MINUTES,
         ).sanitized()
     }
@@ -37,6 +38,7 @@ class SettingsRepository(private val context: Context) {
             preferences[PITCH] = safe.pitchHz
             preferences[VOLUME] = safe.volume
             preferences[DOUBLE_CLICK] = safe.doubleClick
+            preferences[FLASH_ON_CLICK] = safe.flashOnClick
             preferences[AUTO_STOP] = safe.autoStopMinutes
         }
     }
@@ -49,6 +51,7 @@ class SettingsRepository(private val context: Context) {
         val PITCH = floatPreferencesKey("pitch_hz")
         val VOLUME = floatPreferencesKey("volume")
         val DOUBLE_CLICK = booleanPreferencesKey("double_click")
+        val FLASH_ON_CLICK = booleanPreferencesKey("flash_on_click")
         val AUTO_STOP = intPreferencesKey("auto_stop_minutes")
     }
 }

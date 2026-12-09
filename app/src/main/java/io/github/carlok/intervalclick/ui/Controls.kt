@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.carlok.intervalclick.data.Settings
 
@@ -61,13 +62,24 @@ fun IntervalPresets(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Settings.PRESETS.forEach { preset ->
             FilterChip(
                 selected = current == preset,
                 onClick = { onPick(preset) },
-                label = { Text(formatInterval(preset)) },
+                modifier = Modifier.weight(1f),
+                // One line, centred: "10 min" must never wrap into "10 / mi / n" on a narrow screen.
+                label = {
+                    Text(
+                        text = formatInterval(preset),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                },
             )
         }
     }

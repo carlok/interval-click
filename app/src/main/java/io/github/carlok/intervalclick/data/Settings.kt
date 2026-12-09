@@ -11,6 +11,7 @@ data class Settings(
     val pitchHz: Float = DEFAULT_PITCH_HZ,
     val volume: Float = DEFAULT_VOLUME,
     val doubleClick: Boolean = DEFAULT_DOUBLE_CLICK,
+    val flashOnClick: Boolean = DEFAULT_FLASH_ON_CLICK,
     val autoStopMinutes: Int = DEFAULT_AUTO_STOP_MINUTES,
 ) {
     companion object {
@@ -22,6 +23,7 @@ data class Settings(
         const val DEFAULT_PITCH_HZ = 1000f
         const val DEFAULT_VOLUME = 0.8f
         const val DEFAULT_DOUBLE_CLICK = false
+        const val DEFAULT_FLASH_ON_CLICK = true
         const val MIN_AUTO_STOP_MINUTES = 0
         const val MAX_AUTO_STOP_MINUTES = 24 * 60
         const val DEFAULT_AUTO_STOP_MINUTES = 0
