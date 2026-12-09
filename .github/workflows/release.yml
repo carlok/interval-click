@@ -1,10 +1,17 @@
 name: Release
 
-# Push a tag such as v0.1.0-debug.1 to build the APK and publish it as a GitHub Release.
-# Until the signing secrets exist this publishes the debug-signed APK as a pre-release.
+# Publishes the APK as a GitHub Release, either when a tag such as v0.1.0 is pushed or by hand:
+# Actions -> Release -> Run workflow (the tag is created for you). Until the signing secrets
+# exist this publishes the debug-signed APK as a pre-release.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to create, for example v0.1.0-debug.1"
+        required: true
+        default: "v0.1.0-debug.1"
 
 permissions:
   contents: read
@@ -47,9 +54,10 @@ jobs:
       - name: Publish the pre-release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]] || { echo "bad tag: $TAG"; exit 1; }
           apk="interval-click-${TAG}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
@@ -63,5 +71,5 @@ jobs:
           No INTERNET permission (checked in CI). No ads, no tracking.
           NOTES
           gh release create "$TAG" "$apk" "$apk.sha256" \
-            --repo "$GITHUB_REPOSITORY" --title "$TAG (debug build)" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG (debug build)" \
             --notes-file notes.md --prerelease
