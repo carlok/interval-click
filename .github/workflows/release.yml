@@ -131,7 +131,8 @@ jobs:
 
           No INTERNET permission (checked in CI). No ads, no tracking.
           NOTES
-            flags=()
+            # A tag with a suffix (v0.1.1-beta.1) is a pre-release, never "latest".
+            if [[ "$TAG" == *-* ]]; then flags=(--prerelease); else flags=(); fi
           else
             cat > notes.md <<NOTES
           Debug-signed build of Interval Click, for testing. It installs next to the release app (different application id, \`.debug\`), but a debug build from another run is signed with another key, so uninstall it before updating.

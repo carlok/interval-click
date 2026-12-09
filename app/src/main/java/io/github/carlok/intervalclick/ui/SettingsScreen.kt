@@ -1,5 +1,6 @@
 package io.github.carlok.intervalclick.ui
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.carlok.intervalclick.data.Settings
 
@@ -26,6 +28,7 @@ fun SettingsScreen(
     onReset: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -105,6 +108,34 @@ fun SettingsScreen(
             range = Settings.MIN_AUTO_STOP_MINUTES..Settings.MAX_AUTO_STOP_MINUTES,
             onValue = { onSettingsChange(settings.copy(autoStopMinutes = it)) },
         )
+
+        HorizontalDivider()
+
+        Text(
+            text = "Clicking with the screen off",
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            text = "If clicks stop after a while with the screen dark, your phone's battery manager " +
+                "is likely stopping the app. Set this app to Unrestricted or Not optimized, and on " +
+                "Xiaomi, Huawei, Samsung and similar phones also allow it to run in the background.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(
+            onClick = {
+                val battery = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val details = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(android.net.Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(battery) }
+                    .recoverCatching { context.startActivity(details) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Open battery settings")
+        }
 
         HorizontalDivider()
 

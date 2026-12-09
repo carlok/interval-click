@@ -6,8 +6,20 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1-beta.1] - 2026-12-09
+
+### Fixed
+
+- Clicks no longer stop silently after a while with the screen off: a refused audio write (audio
+  server restart, Bluetooth or route change) now rebuilds the audio track and playback continues.
+- If the system kills the app while clicking, the service restarts and resumes with the saved
+  settings; a stop pressed by the user is never resumed.
+- Restarting playback while it runs no longer leaves two audio threads.
+- Auto-stop lasted minutes multiplied by the interval; it now lasts exactly the minutes set.
+
 ### Added
 
+- Settings: a button to the system battery settings, with a note on vendor power managers.
 - Screen flash at each click (setting, on by default).
 - Release workflow with signing from repository secrets, signature verification, and
   `docs/RELEASING.md`; one-time keystore generation workflow.
@@ -17,10 +29,6 @@ All notable changes to this project are recorded here. The format follows
 
 - Countdown shows whole seconds as m:ss, independent of the device locale.
 - Interval presets share one row without wrapping; Stop is red while running.
-
-### Fixed
-
-- Auto-stop lasted minutes multiplied by the interval; it now lasts exactly the minutes set.
 
 ## [0.1.0] - 2026-12-08
 
@@ -51,5 +59,6 @@ All notable changes to this project are recorded here. The format follows
 - CI on GitHub Actions: JDK 17, unit tests, lint, debug APK, a permission check that fails the build
   if `INTERNET` appears, and the APK uploaded as an artifact.
 
-[Unreleased]: https://github.com/carlok/interval-click/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/carlok/interval-click/compare/v0.1.1-beta.1...HEAD
+[0.1.1-beta.1]: https://github.com/carlok/interval-click/compare/v0.1.0...v0.1.1-beta.1
 [0.1.0]: https://github.com/carlok/interval-click/releases/tag/v0.1.0
