@@ -22,7 +22,10 @@ import io.github.carlok.intervalclick.audio.ClickStream
 import io.github.carlok.intervalclick.audio.ClickSynthesizer
 import io.github.carlok.intervalclick.audio.Timing
 import io.github.carlok.intervalclick.data.Settings
+import io.github.carlok.intervalclick.data.SettingsRepository
 import io.github.carlok.intervalclick.state.Playback
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlin.concurrent.thread
 
 /**
@@ -44,6 +47,7 @@ import kotlin.concurrent.thread
 class ClickService : Service() {
 
     private var audioThread: Thread? = null
+    @Volatile
     private var track: AudioTrack? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var mediaSession: MediaSession? = null
@@ -85,7 +89,29 @@ class ClickService : Service() {
                 startPlayback(settings)
                 return START_STICKY
             }
-            else -> return START_STICKY
+            else -> {
+                // A null intent means the system restarted the service after killing the process
+                // (memory pressure, an aggressive vendor battery manager). Playback that was
+                // running then should come back; playback that was stopped on purpose must not.
+                if (intent == null && wasPlaying()) {
+                    val resumed = runCatching {
+                        val saved = runBlocking { SettingsRepository(applicationContext).settings.first() }
+                        startPlayback(saved)
+                    }
+                    if (resumed.isFailure) {
+                        // Android may refuse to start a foreground service from the background.
+                        setPlaying(false)
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
+                    return START_STICKY
+                }
+                if (intent == null) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                return START_STICKY
+            }
         }
     }
 
@@ -113,7 +139,14 @@ class ClickService : Service() {
     @Synchronized
     private fun startPlayback(requested: Settings) {
         val settings = requested.sanitized()
-        if (running) stopAudio()
+        if (running) {
+            stopAudio()
+            audioThread?.let { old ->
+                old.interrupt()
+                runCatching { old.join(1_000) }
+            }
+            audioThread = null
+        }
 
         // ServiceCompat applies the service type on API 29+ and ignores it below, so minSdk 26 is fine.
         ServiceCompat.startForeground(
@@ -123,6 +156,7 @@ class ClickService : Service() {
             android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
         )
         acquireWakeLock()
+        setPlaying(true)
 
         val stream = ClickStream(
             intervalSeconds = settings.intervalSeconds.toDouble(),
@@ -145,15 +179,29 @@ class ClickService : Service() {
             audioTrack.play()
             val block = ShortArray(BLOCK_FRAMES)
             try {
-                while (running) {
+                var failures = 0
+                render@ while (running) {
                     val rendered = stream.renderBlock(block.size)
                     if (rendered.isEmpty()) break
-                    // Blocking write: this is the only place the thread waits, and it waits on the
-                    // audio device, which is what keeps the click spacing honest.
-                    audioTrack.write(rendered, 0, rendered.size)
-                    val written = stream.framesWritten
+                    var offset = 0
+                    while (running && offset < rendered.size) {
+                        // Blocking write: this is the only place the thread waits, and it waits on
+                        // the audio device, which is what keeps the click spacing honest.
+                        val written = writeBlock(rendered, offset)
+                        if (written > 0) {
+                            offset += written
+                            failures = 0
+                            continue
+                        }
+                        // The device refused the write: the track died (audio server restart, route
+                        // change to or from Bluetooth, a vendor power manager). Ignoring this would
+                        // leave the thread spinning in silence while the UI claims to be playing.
+                        if (!running) break@render
+                        failures++
+                        if (!pauseThenRebuild(failures)) break@render
+                    }
                     Playback.reportProgress(
-                        secondsPlayed = Timing.secondsForFrames(written),
+                        secondsPlayed = Timing.secondsForFrames(stream.framesWritten),
                         secondsToNextClick = Timing.secondsForFrames(stream.framesUntilNextClick()),
                     )
                 }
@@ -166,6 +214,31 @@ class ClickService : Service() {
                 }
             }
         }
+    }
+
+    /** Writes the rest of [data] from [offset]; returns frames accepted, or <= 0 on failure. */
+    private fun writeBlock(data: ShortArray, offset: Int): Int {
+        val current = track ?: return -1
+        return runCatching { current.write(data, offset, data.size - offset) }.getOrDefault(-1)
+    }
+
+    /**
+     * Waits a growing, bounded time and then replaces the dead track. Returns false only when
+     * playback was stopped meanwhile; a device that is still unavailable is retried, because
+     * stopping silently is exactly the failure this exists to remove.
+     */
+    private fun pauseThenRebuild(failures: Int): Boolean {
+        // An interrupt (stop pressed) cuts the sleep short; `running` then decides what happens.
+        runCatching { Thread.sleep(minOf(2_000L, 100L * failures)) }
+        return running && rebuildTrack()
+    }
+
+    @Synchronized
+    private fun rebuildTrack(): Boolean {
+        if (!running) return false
+        track?.let { old -> runCatching { old.release() } }
+        track = runCatching { buildTrack().also { it.play() } }.getOrNull()
+        return true
     }
 
     @Synchronized
@@ -195,6 +268,7 @@ class ClickService : Service() {
     }
 
     private fun stopForegroundAndSelf() {
+        setPlaying(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -253,6 +327,13 @@ class ClickService : Service() {
                 .build(),
         )
     }
+
+    private fun setPlaying(playing: Boolean) {
+        getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PLAYING, playing).apply()
+    }
+
+    private fun wasPlaying(): Boolean =
+        getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PLAYING, false)
 
     private fun createChannel() {
         val manager = getSystemService(NotificationManager::class.java)
@@ -316,6 +397,8 @@ class ClickService : Service() {
         private const val BLOCK_FRAMES = 2048
         private const val WAKE_LOCK_TAG = "IntervalClick::click"
         private const val MEDIA_SESSION_TAG = "IntervalClick"
+        private const val STATE_PREFS = "service_state"
+        private const val KEY_PLAYING = "playing"
 
         /** Starts playback from the UI. */
         fun start(context: Context, settings: Settings) {
