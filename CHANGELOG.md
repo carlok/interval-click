@@ -6,6 +6,22 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Screen flash at each click (setting, on by default).
+- Release workflow with signing from repository secrets, signature verification, and
+  `docs/RELEASING.md`; one-time keystore generation workflow.
+- Store metadata under `fastlane/metadata/android/en-US` for IzzyOnDroid and F-Droid.
+
+### Changed
+
+- Countdown shows whole seconds as m:ss, independent of the device locale.
+- Interval presets share one row without wrapping; Stop is red while running.
+
+### Fixed
+
+- Auto-stop lasted minutes multiplied by the interval; it now lasts exactly the minutes set.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

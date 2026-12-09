@@ -1,15 +1,20 @@
 name: Release
 
 # Publishes the APK as a GitHub Release, either when a tag such as v0.1.0 is pushed or by hand:
-# Actions -> Release -> Run workflow (the tag is created for you). Until the signing secrets
-# exist this publishes the debug-signed APK as a pre-release.
+# Actions -> Release -> Run workflow (the tag is created for you).
+#
+#   * With the repository secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD present, this builds the
+#     minified release APK, signs it, verifies the signature and publishes a normal release. The
+#     tag defaults to v<contents of VERSION>.
+#   * Without them it publishes the debug-signed APK as a pre-release, tagged
+#     v<VERSION>-debug.<run number>.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to create. Leave empty for the next automatic one, v<version>-debug.<run number>"
+        description: "Tag to create. Leave empty for the automatic one."
         required: false
         default: ""
 
@@ -30,6 +35,34 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Decide tag and signing
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAVE_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.KEYSTORE_PASSWORD != '' }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          # A pushed tag names itself; a manual run uses the tag field, or the automatic tag.
+          if [ "$REF_TYPE" = "tag" ]; then tag="$REF_NAME"; else tag="${DISPATCH_TAG:-}"; fi
+          if [ "$HAVE_KEYSTORE" = "true" ]; then
+            signed=true;  tag="${tag:-v${version}}"
+          else
+            signed=false; tag="${tag:-v${version}-debug.${GITHUB_RUN_NUMBER}}"
+          fi
+          [[ "$tag" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]] || { echo "bad tag: $tag"; exit 1; }
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Bump VERSION, or run again with the tag field empty."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "Tag $tag, signed=$signed"
+
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -45,41 +78,70 @@ jobs:
       - name: Unit tests
         run: gradle testDebugUnitTest --stacktrace
 
-      - name: Assemble debug APK
-        run: gradle assembleDebug --stacktrace
-
-      - name: Verify the APK requests no INTERNET permission
-        run: python3 scripts/check_permissions.py
-
-      - name: Publish the pre-release
+      - name: Build the signed release APK
+        if: steps.plan.outputs.signed == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          DISPATCH_TAG: ${{ inputs.tag }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          APP_VERSION: ${{ steps.plan.outputs.version }}
         run: |
           set -euo pipefail
-          # A pushed tag names itself; a manual run uses the tag field, or the next automatic tag.
-          if [ "$REF_TYPE" = "tag" ]; then INPUT_TAG="$REF_NAME"; else INPUT_TAG="${DISPATCH_TAG:-}"; fi
-          version="$(sed -n 's/^val appVersionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
-          TAG="${INPUT_TAG:-v${version}-debug.${GITHUB_RUN_NUMBER}}"
-          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]] || { echo "bad tag: $TAG"; exit 1; }
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $TAG already exists. Run again with the tag field empty to get a new one."
-            exit 1
-          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
+          gradle assembleRelease --stacktrace \
+            -PversionName="$APP_VERSION" -PversionCode="$GITHUB_RUN_NUMBER"
+          rm -f "$RUNNER_TEMP/release.p12"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/app.apk"
+
+      - name: Build the debug APK
+        if: steps.plan.outputs.signed != 'true'
+        run: |
+          set -euo pipefail
+          gradle assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/app.apk"
+
+      - name: Verify the APK
+        run: |
+          set -euo pipefail
+          python3 scripts/check_permissions.py "$RUNNER_TEMP/app.apk"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --verbose --print-certs "$RUNNER_TEMP/app.apk" | tee "$RUNNER_TEMP/signer.txt"
+          ls -l "$RUNNER_TEMP/app.apk"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          SIGNED: ${{ steps.plan.outputs.signed }}
+        run: |
+          set -euo pipefail
           apk="interval-click-${TAG}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          cp "$RUNNER_TEMP/app.apk" "$apk"
           sha256sum "$apk" > "$apk.sha256"
           cat "$apk.sha256"
-          cat > notes.md <<NOTES
-          Debug-signed build of Interval Click, for testing. It installs next to a future signed release (different application id, \`.debug\`), but a new debug build signed by a different key must be uninstalled before updating.
+          cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/signer.txt" | head -1)"
+          if [ "$SIGNED" = "true" ]; then
+            cat > notes.md <<NOTES
+          Release build of Interval Click, signed with the project key.
 
-          Install: download the APK on the phone, allow "install unknown apps" for your browser or file manager, open it.
-          Checksum: \`$apk.sha256\`.
+          Signing certificate SHA-256: \`$cert\`
+          APK SHA-256: see \`$apk.sha256\`.
+
+          Install: download the APK on the phone, allow "install unknown apps" for your browser or file manager, open it. Later releases update it in place.
 
           No INTERNET permission (checked in CI). No ads, no tracking.
           NOTES
+            flags=()
+          else
+            cat > notes.md <<NOTES
+          Debug-signed build of Interval Click, for testing. It installs next to the release app (different application id, \`.debug\`), but a debug build from another run is signed with another key, so uninstall it before updating.
+
+          APK SHA-256: see \`$apk.sha256\`.
+
+          No INTERNET permission (checked in CI). No ads, no tracking.
+          NOTES
+            flags=(--prerelease)
+          fi
           gh release create "$TAG" "$apk" "$apk.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG (debug build)" \
-            --notes-file notes.md --prerelease
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$TAG" --notes-file notes.md "${flags[@]}"

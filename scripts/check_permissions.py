@@ -45,7 +45,7 @@ def from_merged_manifest() -> tuple[list[str], Path | None]:
 
 
 def from_apk() -> tuple[list[str], str | None]:
-    apk = Path("app/build/outputs/apk/debug/app-debug.apk")
+    apk = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("app/build/outputs/apk/debug/app-debug.apk")
     if not apk.exists():
         return [], None
     aapt2 = shutil.which("aapt2")

@@ -24,7 +24,8 @@ spacing is exact and stays exact.
 There is no Play Store listing. Install the APK from
 [Releases](https://github.com/carlok/interval-click/releases/latest):
 
-1. Download `interval-click-<version>.apk` on the device.
+1. Download `interval-click-v<version>.apk` on the device. The release notes list the signing
+   certificate's SHA-256 fingerprint and the APK's checksum if you want to verify them.
 2. Open it. Android will ask whether to allow installing from this source — allow it for the browser
    or file manager you used, and nothing else.
 3. The app asks for notification permission once. Grant it: a foreground service without a visible
@@ -58,7 +59,10 @@ Every commit is built on GitHub Actions from a public repository, with no local 
 Gradle 9.9.3 provisioned by `gradle/actions/setup-gradle`, unit tests, lint, then `assembleDebug`.
 The debug APK from each run is attached to the run as an artifact.
 
-The release build is minified with R8 and resource-shrunk. Versions are pinned in
+Releases are built by the **Release** workflow: it signs with a key that exists only in repository
+secrets, verifies the signature and the permission list, and publishes the APK with its checksum
+(see [docs/RELEASING.md](docs/RELEASING.md)). The release build is minified with R8 and
+resource-shrunk. Versions are pinned in
 `gradle/libs.versions.toml` with the compatibility constraints written next to them, and third-party
 actions in CI are pinned to release-tag commit SHAs.
 

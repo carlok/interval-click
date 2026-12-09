@@ -1,0 +1,20 @@
+A loud click every N seconds, from 1 second to 15 minutes, for hours, with the screen off.
+
+It is a metronome for things that are not music: pacing a workout interval, timing the rest between sets, keeping a rhythm while practising, or a reminder every few minutes that time is passing.
+
+<b>Features</b>
+<ul>
+<li>Interval from 1 s to 15 min, with presets</li>
+<li>Keeps clicking with the screen off, under a foreground service</li>
+<li>Exact timing: it counts audio frames, so it does not drift over hours</li>
+<li>Optional double click, pitch and volume controls</li>
+<li>Optional screen flash at each click</li>
+<li>Auto-stop after a number of minutes</li>
+<li>Start and stop from the notification, lock screen or a Bluetooth headset button</li>
+<li>All settings are saved</li>
+</ul>
+
+<b>Privacy</b>
+The app has no INTERNET permission at all: no ads, no analytics, no tracking, no Play Services. CI fails the build if the permission ever appears.
+
+Free software, GPL-3.0-or-later.

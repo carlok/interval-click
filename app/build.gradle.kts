@@ -11,8 +11,12 @@ plugins {
 
 // Single source for the version, used by the manifest via versionName/versionCode and by the
 // About screen via BuildConfig (which needs those strings as compile-time constants).
-val appVersionName = "0.1.0"
-val appVersionCode = 1
+// versionName comes from the VERSION file, and CI overrides both values from the tag and the run
+// number (-PversionName, -PversionCode) so the versionCode only ever goes up.
+val appVersionName: String = providers.gradleProperty("versionName")
+    .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("VERSION")).asText.map { it.trim() })
+    .get()
+val appVersionCode: Int = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
 
 fun git(vararg args: String): String = runCatching {
     providers.exec {
@@ -48,8 +52,24 @@ android {
         buildConfigField("String", "BUILD_DATE", "\"$buildDateUtc\"")
     }
 
+    // The release key lives only in GitHub secrets. When KEYSTORE_FILE is not set (local or CI
+    // builds without secrets) there is no release signing config and release builds stay unsigned.
+    val keystoreFile: String? = System.getenv("KEYSTORE_FILE")
+    if (keystoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystoreFile)
+                storeType = "pkcs12"
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "intervalclick"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             // R8 with resource shrinking: no debug code paths, no unused resources, no
             // reflection into Compose or Room — obfuscation is not enabled because it costs
             // nothing and stack traces stay readable.
