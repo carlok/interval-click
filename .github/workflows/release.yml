@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to create, for example v0.1.0-debug.1"
-        required: true
-        default: "v0.1.0-debug.1"
+        description: "Tag to create. Leave empty for the next automatic one, v<version>-debug.<run number>"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -54,10 +54,16 @@ jobs:
       - name: Publish the pre-release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          INPUT_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
+          version="$(sed -n 's/^val appVersionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
+          TAG="${INPUT_TAG:-v${version}-debug.${GITHUB_RUN_NUMBER}}"
           [[ "$TAG" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]] || { echo "bad tag: $TAG"; exit 1; }
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Run again with the tag field empty to get a new one."
+            exit 1
+          fi
           apk="interval-click-${TAG}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
