@@ -19,6 +19,7 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Settings and About now sit behind a hamburger menu on the main screen.
 - Settings: a button to the system battery settings, with a note on vendor power managers.
 - Screen flash at each click (setting, on by default).
 - Release workflow with signing from repository secrets, signature verification, and
